@@ -1,8 +1,30 @@
 node_modules/
 .env
+.env.local
+.env.*.local
+
+# Whisper
 .venv-whisper/
 .whisper-models/
+
+# OCR
 eng.traineddata
+
+# Build output
 dist/
+out/
+
+# OS
 .DS_Store
+Thumbs.db
+
+# Logs
 *.log
+logs/
+
+# Electron
+.webpack/
+
+# Temp files
+tmp/
+temp/

@@ -3,22 +3,30 @@ const logger = require('../core/logger').createServiceLogger('LLM');
 const config = require('../core/config');
 const { promptLoader } = require('../../prompt-loader');
 
+let Groq = null;
+try {
+  Groq = require('groq-sdk');
+} catch (error) {
+  logger.warn('Groq SDK unavailable — install groq-sdk for LLM fallback', { error: error.message });
+}
+
 class LLMService {
   constructor() {
     this.client = null;
     this.model = null;
+    this.groqClient = null;
     this.isInitialized = false;
     this.requestCount = 0;
     this.errorCount = 0;
-    
+
     this.initializeClient();
   }
 
   initializeClient() {
     const apiKey = config.getApiKey('GEMINI');
-    
+
     if (!apiKey || apiKey === 'your-api-key-here') {
-      logger.warn('Gemini API key not configured', { 
+      logger.warn('Gemini API key not configured', {
         keyExists: !!apiKey,
         isPlaceholder: apiKey === 'your-api-key-here'
       });
@@ -27,22 +35,41 @@ class LLMService {
 
     try {
       this.client = new GoogleGenerativeAI(apiKey);
-      
+
       // Use the correct model name for v1 API
       const modelName = config.get('llm.gemini.model');
-      this.model = this.client.getGenerativeModel({ 
+      this.model = this.client.getGenerativeModel({
         model: modelName,
         generationConfig: this.getGenerationConfig()
       });
       this.isInitialized = true;
-      
+
       logger.info('Gemini AI client initialized successfully', {
         model: modelName
       });
     } catch (error) {
-      logger.error('Failed to initialize Gemini client', { 
-        error: error.message 
+      logger.error('Failed to initialize Gemini client', {
+        error: error.message
       });
+    }
+
+    this._initializeGroqClient();
+  }
+
+  _initializeGroqClient() {
+    if (!Groq) return;
+
+    const groqApiKey = process.env.GROQ_API_KEY;
+    if (!groqApiKey) {
+      logger.debug('GROQ_API_KEY not set — Groq fallback disabled');
+      return;
+    }
+
+    try {
+      this.groqClient = new Groq({ apiKey: groqApiKey });
+      logger.info('Groq fallback client initialized', { model: 'llama-3.3-70b-versatile' });
+    } catch (error) {
+      logger.error('Failed to initialize Groq client', { error: error.message });
     }
   }
 
@@ -216,6 +243,7 @@ class LLMService {
         return this.generateFallbackResponse('[image]', activeSkill);
       }
       throw error;
+      // Note: Groq (llama-3.3-70b) is text-only — image fallback stays as static response
     }
   }
 
@@ -231,7 +259,8 @@ class LLMService {
 
     const startTime = Date.now();
     this.requestCount++;
-    
+    let geminiRequest = null;
+
     try {
       logger.info('Processing text with LLM', {
         activeSkill,
@@ -241,7 +270,7 @@ class LLMService {
         requestId: this.requestCount
       });
 
-      const geminiRequest = this.buildGeminiRequest(text, activeSkill, sessionMemory, programmingLanguage);
+      geminiRequest = this.buildGeminiRequest(text, activeSkill, sessionMemory, programmingLanguage);
 
       const preferAlternative = !!config.get('llm.gemini.enableFallbackMethod');
       let response;
@@ -304,9 +333,31 @@ class LLMService {
       });
 
       if (config.get('llm.gemini.fallbackEnabled')) {
+        if (this.groqClient) {
+          try {
+            logger.info('Gemini failed — trying Groq fallback for text processing');
+            const groqResponse = await this.executeGroqRequest(geminiRequest);
+            const finalResponse = programmingLanguage
+              ? this.enforceProgrammingLanguage(groqResponse, programmingLanguage)
+              : groqResponse;
+            return {
+              response: finalResponse,
+              metadata: {
+                skill: activeSkill,
+                programmingLanguage,
+                processingTime: Date.now() - startTime,
+                requestId: this.requestCount,
+                usedFallback: true,
+                fallbackProvider: 'groq'
+              }
+            };
+          } catch (groqError) {
+            logger.error('Groq fallback also failed', { error: groqError.message });
+          }
+        }
         return this.generateFallbackResponse(text, activeSkill);
       }
-      
+
       throw error;
     }
   }
@@ -318,7 +369,8 @@ class LLMService {
 
     const startTime = Date.now();
     this.requestCount++;
-    
+    let geminiRequest = null;
+
     try {
       logger.info('Processing transcription with intelligent response', {
         activeSkill,
@@ -328,7 +380,7 @@ class LLMService {
         requestId: this.requestCount
       });
 
-      const geminiRequest = this.buildIntelligentTranscriptionRequest(text, activeSkill, sessionMemory, programmingLanguage);
+      geminiRequest = this.buildIntelligentTranscriptionRequest(text, activeSkill, sessionMemory, programmingLanguage);
 
       const preferAlternative = !!config.get('llm.gemini.enableFallbackMethod');
       let response;
@@ -392,9 +444,32 @@ class LLMService {
       });
 
       if (config.get('llm.gemini.fallbackEnabled')) {
+        if (this.groqClient && geminiRequest) {
+          try {
+            logger.info('Gemini failed — trying Groq fallback for transcription');
+            const groqResponse = await this.executeGroqRequest(geminiRequest);
+            const finalResponse = programmingLanguage
+              ? this.enforceProgrammingLanguage(groqResponse, programmingLanguage)
+              : groqResponse;
+            return {
+              response: finalResponse,
+              metadata: {
+                skill: activeSkill,
+                programmingLanguage,
+                processingTime: Date.now() - startTime,
+                requestId: this.requestCount,
+                usedFallback: true,
+                fallbackProvider: 'groq',
+                isTranscriptionResponse: true
+              }
+            };
+          } catch (groqError) {
+            logger.error('Groq fallback also failed', { error: groqError.message });
+          }
+        }
         return this.generateIntelligentFallbackResponse(text, activeSkill);
       }
-      
+
       throw error;
     }
   }
@@ -712,6 +787,53 @@ Remember: Be intelligent about filtering - only provide detailed responses when 
     return `Context: ${activeSkill.toUpperCase()} analysis request\n\nText to analyze:\n${text}`;
   }
 
+  async executeGroqRequest(geminiRequest) {
+    if (!this.groqClient) {
+      throw new Error('Groq client not initialized');
+    }
+
+    const messages = [];
+
+    if (geminiRequest.systemInstruction && geminiRequest.systemInstruction.parts) {
+      const sysText = geminiRequest.systemInstruction.parts.map(p => p.text || '').join('\n');
+      if (sysText.trim()) {
+        messages.push({ role: 'system', content: sysText });
+      }
+    }
+
+    for (const content of (geminiRequest.contents || [])) {
+      const text = (content.parts || []).map(p => p.text || '').join('\n');
+      if (!text.trim()) continue;
+      const role = content.role === 'model' ? 'assistant' : 'user';
+      messages.push({ role, content: text });
+    }
+
+    if (!messages.length) {
+      throw new Error('No messages to send to Groq');
+    }
+
+    const maxTokens = config.get('llm.gemini.generation.maxOutputTokens') || 4096;
+    const temperature = config.get('llm.gemini.generation.temperature') || 0.7;
+
+    logger.info('Calling Groq fallback', { model: 'llama-3.3-70b-versatile', messages: messages.length });
+
+    const completion = await this.groqClient.chat.completions.create({
+      messages,
+      model: 'llama-3.3-70b-versatile',
+      max_tokens: maxTokens,
+      temperature
+    });
+
+    const groqUsage = completion.usage || {};
+    logger.info('[TOKENS] Groq llama-3.3-70b', {
+      promptTokens: groqUsage.prompt_tokens || 0,
+      outputTokens: groqUsage.completion_tokens || 0,
+      totalTokens: groqUsage.total_tokens || 0
+    });
+
+    return completion.choices[0].message.content;
+  }
+
   async executeRequest(geminiRequest) {
     const maxRetries = config.get('llm.gemini.maxRetries');
     const timeout = config.get('llm.gemini.timeout');
@@ -757,10 +879,13 @@ Remember: Be intelligent about filtering - only provide detailed responses when 
           });
         }
 
-        logger.debug('Gemini API request successful', {
-          attempt,
-          responseLength: text.length,
-          finishReason
+        const usage = result.response.usageMetadata || {};
+        logger.info('[TOKENS] Gemini SDK', {
+          promptTokens: usage.promptTokenCount || 0,
+          outputTokens: usage.candidatesTokenCount || 0,
+          totalTokens: usage.totalTokenCount || 0,
+          finishReason,
+          attempt
         });
 
         return text;
@@ -1148,10 +1273,13 @@ Remember: Be intelligent about filtering - only provide detailed responses when 
               });
             }
             
-            logger.info('Alternative request successful', {
-              responseLength: text.length,
-              statusCode: res.statusCode,
-              finishReason
+            const altUsage = response.usageMetadata || {};
+            logger.info('[TOKENS] Gemini HTTPS', {
+              promptTokens: altUsage.promptTokenCount || 0,
+              outputTokens: altUsage.candidatesTokenCount || 0,
+              totalTokens: altUsage.totalTokenCount || 0,
+              finishReason,
+              statusCode: res.statusCode
             });
             
             resolve(text.trim());

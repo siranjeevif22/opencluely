@@ -1,384 +1,3 @@
-// Enhanced polyfills for Azure Speech SDK in Node.js environment
-if (typeof window === 'undefined') {
-  global.window = {
-    navigator: {
-      userAgent: 'Node.js',
-      platform: 'node',
-      mediaDevices: {
-        getUserMedia: () => Promise.resolve({
-          getAudioTracks: () => [],
-          getTracks: () => [],
-          stop: () => {}
-        }),
-        getSupportedConstraints: () => ({
-          audio: true,
-          video: false,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-          sampleRate: true,
-          sampleSize: true,
-          channelCount: true
-        }),
-        enumerateDevices: () => Promise.resolve([
-          {
-            deviceId: 'default',
-            kind: 'audioinput',
-            label: 'Default - Microphone',
-            groupId: 'default'
-          }
-        ])
-      }
-    },
-    document: {
-      createElement: (tagName) => {
-        const element = {
-          addEventListener: () => {},
-          removeEventListener: () => {},
-          setAttribute: () => {},
-          getAttribute: () => null,
-          style: {},
-          tagName: tagName.toUpperCase(),
-          nodeType: 1,
-          nodeName: tagName.toUpperCase(),
-          appendChild: () => {},
-          removeChild: () => {},
-          insertBefore: () => {},
-          cloneNode: () => element,
-          hasAttribute: () => false,
-          removeAttribute: () => {},
-          click: () => {},
-          focus: () => {},
-          blur: () => {}
-        };
-
-        if (tagName.toLowerCase() === 'audio') {
-          Object.assign(element, {
-            play: () => Promise.resolve(),
-            pause: () => {},
-            load: () => {},
-            canPlayType: () => 'probably',
-            volume: 1,
-            muted: false,
-            paused: true,
-            ended: false,
-            currentTime: 0,
-            duration: 0,
-            playbackRate: 1,
-            defaultPlaybackRate: 1,
-            readyState: 4,
-            networkState: 1,
-            autoplay: false,
-            loop: false,
-            controls: false,
-            crossOrigin: null,
-            preload: 'metadata',
-            src: '',
-            currentSrc: ''
-          });
-        }
-
-        return element;
-      },
-      getElementById: () => null,
-      getElementsByTagName: () => [],
-      getElementsByClassName: () => [],
-      querySelector: () => null,
-      querySelectorAll: () => [],
-      body: {
-        appendChild: () => {},
-        removeChild: () => {},
-        insertBefore: () => {},
-        style: {}
-      },
-      head: {
-        appendChild: () => {},
-        removeChild: () => {},
-        insertBefore: () => {},
-        style: {}
-      }
-    },
-    location: {
-      href: 'file:///',
-      protocol: 'file:',
-      host: '',
-      hostname: '',
-      port: '',
-      pathname: '/',
-      search: '',
-      hash: '',
-      origin: 'file://'
-    },
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    setTimeout: global.setTimeout,
-    clearTimeout: global.clearTimeout,
-    setInterval: global.setInterval,
-    clearInterval: global.clearInterval,
-    requestAnimationFrame: (callback) => global.setTimeout(callback, 16),
-    cancelAnimationFrame: global.clearTimeout,
-    console: global.console || {
-      log: () => {},
-      error: () => {},
-      warn: () => {},
-      info: () => {},
-      debug: () => {}
-    },
-    AudioContext: class AudioContext {
-      constructor() {
-        this.state = 'running';
-        this.sampleRate = 16000;
-        this.currentTime = 0;
-        this.listener = {
-          setPosition: () => {},
-          setOrientation: () => {}
-        };
-        this.destination = {
-          connect: () => {},
-          disconnect: () => {},
-          channelCount: 2,
-          channelCountMode: 'explicit',
-          channelInterpretation: 'speakers'
-        };
-      }
-      createMediaStreamSource(stream) {
-        return {
-          connect: () => {},
-          disconnect: () => {},
-          mediaStream: stream
-        };
-      }
-      createGain() {
-        return {
-          connect: () => {},
-          disconnect: () => {},
-          gain: {
-            value: 1,
-            setValueAtTime: () => {},
-            linearRampToValueAtTime: () => {},
-            exponentialRampToValueAtTime: () => {}
-          }
-        };
-      }
-      createScriptProcessor(bufferSize = 4096, inputChannels = 1, outputChannels = 1) {
-        return {
-          connect: () => {},
-          disconnect: () => {},
-          onaudioprocess: null,
-          bufferSize,
-          numberOfInputs: inputChannels,
-          numberOfOutputs: outputChannels
-        };
-      }
-      createAnalyser() {
-        return {
-          connect: () => {},
-          disconnect: () => {},
-          fftSize: 2048,
-          frequencyBinCount: 1024,
-          minDecibels: -100,
-          maxDecibels: -30,
-          smoothingTimeConstant: 0.8,
-          getByteFrequencyData: () => {},
-          getByteTimeDomainData: () => {},
-          getFloatFrequencyData: () => {},
-          getFloatTimeDomainData: () => {}
-        };
-      }
-      decodeAudioData() {
-        return Promise.resolve({
-          length: 44100,
-          sampleRate: 44100,
-          numberOfChannels: 1,
-          duration: 1,
-          getChannelData: () => new Float32Array(44100)
-        });
-      }
-      suspend() {
-        this.state = 'suspended';
-        return Promise.resolve();
-      }
-      resume() {
-        this.state = 'running';
-        return Promise.resolve();
-      }
-      close() {
-        this.state = 'closed';
-        return Promise.resolve();
-      }
-    },
-    webkitAudioContext: class webkitAudioContext {
-      constructor() {
-        this.state = 'running';
-        this.sampleRate = 16000;
-        this.currentTime = 0;
-        this.listener = {
-          setPosition: () => {},
-          setOrientation: () => {}
-        };
-        this.destination = {
-          connect: () => {},
-          disconnect: () => {},
-          channelCount: 2,
-          channelCountMode: 'explicit',
-          channelInterpretation: 'speakers'
-        };
-      }
-      createMediaStreamSource(stream) {
-        return {
-          connect: () => {},
-          disconnect: () => {},
-          mediaStream: stream
-        };
-      }
-      createGain() {
-        return {
-          connect: () => {},
-          disconnect: () => {},
-          gain: {
-            value: 1,
-            setValueAtTime: () => {},
-            linearRampToValueAtTime: () => {},
-            exponentialRampToValueAtTime: () => {}
-          }
-        };
-      }
-      createScriptProcessor(bufferSize = 4096, inputChannels = 1, outputChannels = 1) {
-        return {
-          connect: () => {},
-          disconnect: () => {},
-          onaudioprocess: null,
-          bufferSize,
-          numberOfInputs: inputChannels,
-          numberOfOutputs: outputChannels
-        };
-      }
-      createAnalyser() {
-        return {
-          connect: () => {},
-          disconnect: () => {},
-          fftSize: 2048,
-          frequencyBinCount: 1024,
-          minDecibels: -100,
-          maxDecibels: -30,
-          smoothingTimeConstant: 0.8,
-          getByteFrequencyData: () => {},
-          getByteTimeDomainData: () => {},
-          getFloatFrequencyData: () => {},
-          getFloatTimeDomainData: () => {}
-        };
-      }
-      decodeAudioData() {
-        return Promise.resolve({
-          length: 44100,
-          sampleRate: 44100,
-          numberOfChannels: 1,
-          duration: 1,
-          getChannelData: () => new Float32Array(44100)
-        });
-      }
-      suspend() {
-        this.state = 'suspended';
-        return Promise.resolve();
-      }
-      resume() {
-        this.state = 'running';
-        return Promise.resolve();
-      }
-      close() {
-        this.state = 'closed';
-        return Promise.resolve();
-      }
-    },
-    URL: class URL {
-      constructor(url) {
-        this.href = url;
-        this.protocol = 'https:';
-        this.host = 'localhost';
-        this.hostname = 'localhost';
-        this.port = '';
-        this.pathname = '/';
-        this.search = '';
-        this.hash = '';
-        this.origin = 'https://localhost';
-      }
-      toString() {
-        return this.href;
-      }
-    },
-    Blob: class Blob {
-      constructor(parts = [], options = {}) {
-        this.size = 0;
-        this.type = options.type || '';
-        this.parts = parts;
-      }
-      slice() {
-        return new Blob();
-      }
-      stream() {
-        return new ReadableStream();
-      }
-      text() {
-        return Promise.resolve('');
-      }
-      arrayBuffer() {
-        return Promise.resolve(new ArrayBuffer(0));
-      }
-    },
-    File: class File {
-      constructor(parts, name, options = {}) {
-        this.name = name;
-        this.size = 0;
-        this.type = options.type || '';
-        this.lastModified = Date.now();
-        this.parts = parts;
-      }
-      slice() {
-        return new File([], this.name);
-      }
-      stream() {
-        return new ReadableStream();
-      }
-      text() {
-        return Promise.resolve('');
-      }
-      arrayBuffer() {
-        return Promise.resolve(new ArrayBuffer(0));
-      }
-    }
-  };
-  global.document = global.window.document;
-  global.navigator = global.window.navigator;
-  global.AudioContext = global.window.AudioContext;
-  global.webkitAudioContext = global.window.webkitAudioContext;
-  global.URL = global.window.URL;
-  global.Blob = global.window.Blob;
-  global.File = global.window.File;
-
-  if (!global.performance) {
-    global.performance = {
-      now: () => Date.now(),
-      mark: () => {},
-      measure: () => {},
-      clearMarks: () => {},
-      clearMeasures: () => {},
-      getEntriesByName: () => [],
-      getEntriesByType: () => []
-    };
-  }
-
-  if (!global.crypto) {
-    global.crypto = {
-      getRandomValues: (arr) => {
-        for (let i = 0; i < arr.length; i++) {
-          arr[i] = Math.floor(Math.random() * 256);
-        }
-        return arr;
-      }
-    };
-  }
-}
-
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -387,11 +6,11 @@ const { EventEmitter } = require('events');
 const logger = require('../core/logger').createServiceLogger('SPEECH');
 const config = require('../core/config');
 
-let sdk = null;
+let deepgramSdk = null;
 try {
-  sdk = require('microsoft-cognitiveservices-speech-sdk');
+  deepgramSdk = require('@deepgram/sdk');
 } catch (error) {
-  logger.warn('Azure Speech SDK unavailable', { error: error.message });
+  logger.warn('Deepgram SDK unavailable', { error: error.message });
 }
 
 let recorder = null;
@@ -406,12 +25,9 @@ class SpeechService extends EventEmitter {
     super();
     this.recognizer = null;
     this.isRecording = false;
-    this.audioConfig = null;
-    this.speechConfig = null;
     this.sessionStartTime = null;
     this.retryCount = 0;
     this.maxRetries = 3;
-    this.pushStream = null;
     this.recording = null;
     this.available = false;
     this.provider = 'disabled';
@@ -423,6 +39,8 @@ class SpeechService extends EventEmitter {
     this.pendingFlush = false;
     this.audioProgram = null;
     this.whisperCommand = null;
+    this.deepgramApiKey = null;
+    this.deepgramLive = null;
 
     this.initializeClient();
   }
@@ -431,14 +49,13 @@ class SpeechService extends EventEmitter {
     this._cleanup();
     this.provider = 'disabled';
     this.available = false;
-    this.speechConfig = null;
     this.whisperCommand = null;
 
     const provider = this._getConfiguredProvider();
     this.provider = provider;
 
-    if (provider === 'azure') {
-      this._initializeAzureClient();
+    if (provider === 'deepgram') {
+      this._initializeDeepgramClient();
       return;
     }
 
@@ -447,61 +64,40 @@ class SpeechService extends EventEmitter {
       return;
     }
 
-    const reason = 'Speech recognition disabled. Configure Azure or local Whisper.';
+    const reason = 'Speech recognition disabled. Set DEEPGRAM_API_KEY or configure local Whisper.';
     logger.warn(reason);
     this.emit('status', reason);
   }
 
-  _initializeAzureClient() {
+  _initializeDeepgramClient() {
     try {
-      if (!sdk) {
-        throw new Error('Azure Speech SDK dependency is not installed');
+      if (!deepgramSdk) {
+        throw new Error('Deepgram SDK not installed. Run: npm install @deepgram/sdk');
       }
 
       if (!recorder || typeof recorder.record !== 'function') {
         throw new Error('Local microphone recorder dependency is not installed');
       }
 
-      const subscriptionKey = this._getSetting('azureKey') || process.env.AZURE_SPEECH_KEY;
-      const region = this._getSetting('azureRegion') || process.env.AZURE_SPEECH_REGION;
+      this.deepgramApiKey = this._getSetting('deepgramApiKey') || process.env.DEEPGRAM_API_KEY;
 
-      if (!subscriptionKey || !region) {
-        const reason = 'Azure Speech credentials not found. Speech recognition disabled.';
-        logger.warn('Speech service disabled (missing Azure credentials)');
+      if (!this.deepgramApiKey) {
+        const reason = 'Deepgram API key not found. Set DEEPGRAM_API_KEY in .env. Speech recognition disabled.';
+        logger.warn('Speech service disabled (missing Deepgram API key)');
         this.emit('status', reason);
         return;
       }
 
-      this.speechConfig = sdk.SpeechConfig.fromSubscription(subscriptionKey, region);
-
-      const azureConfig = config.get('speech.azure') || {};
-      this.speechConfig.speechRecognitionLanguage = azureConfig.language || 'en-US';
-      this.speechConfig.outputFormat = sdk.OutputFormat.Detailed;
-      this.speechConfig.setProperty(sdk.PropertyId.SpeechServiceConnection_InitialSilenceTimeoutMs, '5000');
-      this.speechConfig.setProperty(sdk.PropertyId.SpeechServiceConnection_EndSilenceTimeoutMs, '2000');
-      this.speechConfig.setProperty(sdk.PropertyId.Speech_SegmentationSilenceTimeoutMs, '2000');
-
-      if (azureConfig.enableDictation) {
-        this.speechConfig.enableDictation();
-      }
-
-      if (azureConfig.enableAudioLogging) {
-        this.speechConfig.enableAudioLogging();
-      }
-
       this.available = true;
-      logger.info('Azure Speech service initialized successfully', {
-        region,
-        language: azureConfig.language || 'en-US'
-      });
-      this.emit('status', 'Azure Speech Services ready');
+      logger.info('Deepgram Speech service initialized successfully');
+      this.emit('status', 'Deepgram Speech ready');
     } catch (error) {
-      logger.error('Failed to initialize Azure Speech client', {
+      logger.error('Failed to initialize Deepgram client', {
         error: error.message,
         stack: error.stack
       });
       this.available = false;
-      this.emit('status', 'Azure speech unavailable');
+      this.emit('status', 'Deepgram unavailable');
     }
   }
 
@@ -553,8 +149,8 @@ class SpeechService extends EventEmitter {
       this.sessionStartTime = Date.now();
       this.retryCount = 0;
 
-      if (this.provider === 'azure') {
-        this._startAzureRecording();
+      if (this.provider === 'deepgram') {
+        this._startDeepgramRecording();
         return;
       }
 
@@ -571,103 +167,62 @@ class SpeechService extends EventEmitter {
     }
   }
 
-  _startAzureRecording() {
-    if (!this.speechConfig) {
-      throw new Error('Azure Speech client not initialized');
-    }
-
-    this.isRecording = true;
-    this.emit('recording-started');
-    this.emit('status', 'Azure recording started');
+  _startDeepgramRecording() {
     this._cleanup();
+    this.isRecording = true;
 
-    try {
-      this.pushStream = sdk.AudioInputStream.createPushStream();
-      this.audioConfig = sdk.AudioConfig.fromStreamInput(this.pushStream);
+    const { createClient, LiveTranscriptionEvents } = deepgramSdk;
+    const client = createClient(this.deepgramApiKey);
+
+    this.deepgramLive = client.listen.live({
+      model: 'nova-2',
+      language: 'en-US',
+      smart_format: true,
+      encoding: 'linear16',
+      sample_rate: 16000,
+      channels: 1
+    });
+
+    this.deepgramLive.on(LiveTranscriptionEvents.Open, () => {
       this._startMicrophoneCapture();
-      this.recognizer = new sdk.SpeechRecognizer(this.speechConfig, this.audioConfig);
-    } catch (error) {
-      logger.error('Failed to start Azure recording session', { error: error.message });
-      this.emit('error', `Audio configuration failed: ${error.message}`);
-      this.isRecording = false;
-      return;
-    }
-
-    this.recognizer.recognizing = (s, e) => {
-      try {
-        if (e.result.reason === sdk.ResultReason.RecognizingSpeech) {
-          this.emit('interim-transcription', e.result.text);
-        }
-      } catch (error) {
-        logger.error('Error in recognizing handler', { error: error.message });
+      this.emit('recording-started');
+      this.emit('status', 'Deepgram recording started');
+      logger.info('Deepgram live transcription connection opened');
+      if (global.windowManager) {
+        global.windowManager.handleRecordingStarted();
       }
-    };
+    });
 
-    this.recognizer.recognized = (s, e) => {
+    this.deepgramLive.on(LiveTranscriptionEvents.Transcript, (data) => {
       try {
-        if (e.result.reason === sdk.ResultReason.RecognizedSpeech && e.result.text && e.result.text.trim()) {
-          this.emit('transcription', e.result.text);
+        const alt = data.channel && data.channel.alternatives && data.channel.alternatives[0];
+        const transcript = alt ? alt.transcript : '';
+        if (!transcript || !transcript.trim()) {
+          return;
         }
-      } catch (error) {
-        logger.error('Error in recognized handler', { error: error.message });
-      }
-    };
 
-    this.recognizer.canceled = (s, e) => {
-      logger.warn('Recognition session canceled', {
-        reason: e.reason,
-        errorCode: e.errorCode,
-        errorDetails: e.errorDetails
-      });
-
-      if (e.reason === sdk.CancellationReason.Error) {
-        const details = e.errorDetails || '';
-        if (details.includes('1006')) {
-          this.emit('error', 'Network connection failed. Please check your internet connection.');
-        } else if (details.includes('InvalidServiceCredentials')) {
-          this.emit('error', 'Invalid Azure Speech credentials. Please check AZURE_SPEECH_KEY and AZURE_SPEECH_REGION.');
-        } else if (details.includes('Forbidden')) {
-          this.emit('error', 'Access denied. Please check your Azure Speech service subscription and region.');
-        } else if (details.includes('AudioInputMicrophone_InitializationFailure')) {
-          this.emit('error', 'Microphone initialization failed. Please check microphone permissions and availability.');
+        if (data.is_final) {
+          this.emit('transcription', transcript.trim());
         } else {
-          this.emit('error', `Recognition error: ${details}`);
+          this.emit('interim-transcription', transcript.trim());
         }
+      } catch (error) {
+        logger.error('Error handling Deepgram transcript', { error: error.message });
       }
+    });
 
+    this.deepgramLive.on(LiveTranscriptionEvents.Error, (error) => {
+      logger.error('Deepgram connection error', { error: error.message || error });
+      this.emit('error', `Deepgram error: ${error.message || error}`);
       this.stopRecording();
-    };
+    });
 
-    this.recognizer.sessionStarted = (s, e) => {
-      logger.info('Recognition session started', { sessionId: e.sessionId });
-    };
-
-    this.recognizer.sessionStopped = () => {
-      this.stopRecording();
-    };
-
-    const startTimeout = setTimeout(() => {
-      logger.error('Recognition start timeout');
-      this.emit('error', 'Speech recognition start timeout. Please try again.');
-      this.stopRecording();
-    }, 10000);
-
-    this.recognizer.startContinuousRecognitionAsync(
-      () => {
-        clearTimeout(startTimeout);
-        logger.info('Continuous Azure speech recognition started successfully');
-        if (global.windowManager) {
-          global.windowManager.handleRecordingStarted();
-        }
-      },
-      (error) => {
-        clearTimeout(startTimeout);
-        logger.error('Failed to start continuous recognition', { error: error.toString() });
-        this.emit('error', `Recognition startup failed: ${error}`);
-        this.isRecording = false;
-        this._cleanup();
+    this.deepgramLive.on(LiveTranscriptionEvents.Close, () => {
+      logger.info('Deepgram connection closed');
+      if (this.isRecording) {
+        this._finalizeStop('Recording stopped');
       }
-    );
+    });
   }
 
   _startWhisperRecording() {
@@ -705,27 +260,36 @@ class SpeechService extends EventEmitter {
       sessionDuration: `${sessionDuration}ms`
     });
 
-    if (this.provider === 'azure' && this.recognizer) {
-      try {
-        this.recognizer.stopContinuousRecognitionAsync(
-          () => {
-            this._finalizeStop('Recording stopped');
-          },
-          (error) => {
-            logger.error('Error during recognition stop', { error: error.toString() });
-            this._finalizeStop('Recording stopped');
-          }
-        );
-      } catch (error) {
-        logger.error('Error stopping recognizer', { error: error.message });
-        this._finalizeStop('Recording stopped');
-      }
+    if (this.provider === 'deepgram') {
+      this._stopDeepgramRecording();
       return;
     }
 
     if (this.provider === 'whisper') {
       this._finalizeWhisperStop();
       return;
+    }
+
+    this._finalizeStop('Recording stopped');
+  }
+
+  _stopDeepgramRecording() {
+    if (this.recording) {
+      try {
+        this.recording.stop();
+      } catch (error) {
+        logger.error('Error stopping mic recording', { error: error.message });
+      }
+      this.recording = null;
+    }
+
+    if (this.deepgramLive) {
+      try {
+        this.deepgramLive.finish();
+      } catch (error) {
+        logger.error('Error finishing Deepgram connection', { error: error.message });
+      }
+      this.deepgramLive = null;
     }
 
     this._finalizeStop('Recording stopped');
@@ -771,24 +335,13 @@ class SpeechService extends EventEmitter {
       this.segmentTimer = null;
     }
 
-    if (this.recognizer) {
+    if (this.deepgramLive) {
       try {
-        this.recognizer.close();
+        this.deepgramLive.finish();
       } catch (error) {
-        logger.error('Error closing recognizer', { error: error.message });
+        logger.error('Error closing Deepgram connection', { error: error.message });
       }
-      this.recognizer = null;
-    }
-
-    if (this.audioConfig) {
-      try {
-        if (typeof this.audioConfig.close === 'function') {
-          this.audioConfig.close();
-        }
-      } catch (error) {
-        logger.error('Error closing audio config', { error: error.message });
-      }
-      this.audioConfig = null;
+      this.deepgramLive = null;
     }
 
     if (this.recording) {
@@ -800,17 +353,6 @@ class SpeechService extends EventEmitter {
       this.recording = null;
     }
 
-    if (this.pushStream) {
-      try {
-        if (typeof this.pushStream.close === 'function') {
-          this.pushStream.close();
-        }
-      } catch (error) {
-        logger.error('Error closing push stream', { error: error.message });
-      }
-      this.pushStream = null;
-    }
-
     this.segmentBuffers = [];
     this.segmentBytes = 0;
     this.transcriptionInFlight = false;
@@ -819,32 +361,38 @@ class SpeechService extends EventEmitter {
   }
 
   async recognizeFromFile(audioFilePath) {
-    if (this.provider === 'azure') {
-      if (!this.speechConfig) {
-        throw new Error('Speech service not initialized');
+    if (this.provider === 'deepgram') {
+      if (!this.deepgramApiKey) {
+        throw new Error('Deepgram API key not configured');
       }
 
       if (!fs.existsSync(audioFilePath)) {
         throw new Error(`Audio file not found: ${audioFilePath}`);
       }
 
-      const audioConfig = sdk.AudioConfig.fromWavFileInput(audioFilePath);
-      const recognizer = new sdk.SpeechRecognizer(this.speechConfig, audioConfig);
+      const { createClient } = deepgramSdk;
+      const client = createClient(this.deepgramApiKey);
+      const audioBuffer = fs.readFileSync(audioFilePath);
 
-      return await new Promise((resolve, reject) => {
-        recognizer.recognizeOnceAsync(
-          (result) => {
-            resolve(result.reason === sdk.ResultReason.RecognizedSpeech ? result.text : '');
-            recognizer.close();
-            audioConfig.close();
-          },
-          (error) => {
-            reject(new Error(`File recognition error: ${error}`));
-            recognizer.close();
-            audioConfig.close();
-          }
-        );
+      const { result, error } = await client.listen.prerecorded.transcribeFile(audioBuffer, {
+        model: 'nova-2',
+        language: 'en-US',
+        smart_format: true
       });
+
+      if (error) {
+        throw new Error(`Deepgram file transcription error: ${error.message}`);
+      }
+
+      const transcript = result &&
+        result.results &&
+        result.results.channels &&
+        result.results.channels[0] &&
+        result.results.channels[0].alternatives &&
+        result.results.channels[0].alternatives[0] &&
+        result.results.channels[0].alternatives[0].transcript;
+
+      return transcript || '';
     }
 
     if (this.provider === 'whisper') {
@@ -855,17 +403,19 @@ class SpeechService extends EventEmitter {
   }
 
   async testConnection() {
-    if (this.provider === 'azure') {
-      if (!this.speechConfig) {
-        throw new Error('Speech service not initialized');
+    if (this.provider === 'deepgram') {
+      if (!this.deepgramApiKey) {
+        return { success: false, message: 'Deepgram API key not configured' };
       }
 
       try {
-        const audioConfig = sdk.AudioConfig.fromDefaultMicrophoneInput();
-        const recognizer = new sdk.SpeechRecognizer(this.speechConfig, audioConfig);
-        recognizer.close();
-        audioConfig.close();
-        return { success: true, message: 'Azure connection test successful' };
+        const { createClient } = deepgramSdk;
+        const client = createClient(this.deepgramApiKey);
+        const { result, error } = await client.manage.getProjects();
+        if (error) {
+          return { success: false, message: `Deepgram auth failed: ${error.message}` };
+        }
+        return { success: true, message: 'Deepgram connection test successful' };
       } catch (error) {
         return { success: false, message: error.message };
       }
@@ -885,13 +435,12 @@ class SpeechService extends EventEmitter {
     return {
       provider: this.provider,
       isRecording: this.isRecording,
-      isInitialized: this.provider === 'azure' ? !!this.speechConfig : !!this.whisperCommand,
+      isInitialized: this.provider === 'deepgram' ? !!this.deepgramApiKey : !!this.whisperCommand,
       sessionDuration: this.sessionStartTime ? Date.now() - this.sessionStartTime : 0,
       retryCount: this.retryCount,
       effectiveSettings: {
         speechProvider: this.provider,
-        azureKey: this._getSetting('azureKey') || '',
-        azureRegion: this._getSetting('azureRegion') || process.env.AZURE_SPEECH_REGION || '',
+        deepgramApiKey: this.deepgramApiKey ? '***' : '',
         whisperCommand: this._getSetting('whisperCommand') || process.env.WHISPER_COMMAND || '',
         whisperModelDir: this._getWhisperModelDir(),
         whisperModel: this._getWhisperModel(),
@@ -899,7 +448,7 @@ class SpeechService extends EventEmitter {
         whisperSegmentMs: String(this._getWhisperSegmentMs())
       },
       config: {
-        azure: config.get('speech.azure') || {},
+        deepgram: config.get('speech.deepgram') || {},
         whisper: config.get('speech.whisper') || {},
         selectedProvider: this.provider
       }
@@ -907,8 +456,8 @@ class SpeechService extends EventEmitter {
   }
 
   isAvailable() {
-    if (this.provider === 'azure') {
-      return !!this.speechConfig && !!this.available;
+    if (this.provider === 'deepgram') {
+      return !!this.deepgramApiKey && !!this.available;
     }
 
     if (this.provider === 'whisper') {
@@ -919,7 +468,7 @@ class SpeechService extends EventEmitter {
   }
 
   updateSettings(settings = {}) {
-    const speechKeys = ['speechProvider', 'azureKey', 'azureRegion', 'whisperCommand', 'whisperModelDir', 'whisperModel', 'whisperLanguage', 'whisperSegmentMs'];
+    const speechKeys = ['speechProvider', 'deepgramApiKey', 'whisperCommand', 'whisperModelDir', 'whisperModel', 'whisperLanguage', 'whisperSegmentMs'];
     let changed = false;
 
     for (const key of speechKeys) {
@@ -939,15 +488,14 @@ class SpeechService extends EventEmitter {
   _getConfiguredProvider() {
     const provider = String(this._getSetting('speechProvider') || process.env.SPEECH_PROVIDER || '').trim().toLowerCase();
 
-    if (provider === 'azure' || provider === 'whisper') {
+    if (provider === 'deepgram' || provider === 'whisper') {
       return provider;
     }
 
-    const hasAzure = !!((this._getSetting('azureKey') || process.env.AZURE_SPEECH_KEY) &&
-      (this._getSetting('azureRegion') || process.env.AZURE_SPEECH_REGION));
+    const hasDeepgram = !!(this._getSetting('deepgramApiKey') || process.env.DEEPGRAM_API_KEY);
 
-    if (hasAzure) {
-      return 'azure';
+    if (hasDeepgram) {
+      return 'deepgram';
     }
 
     return 'whisper';
@@ -1047,12 +595,21 @@ class SpeechService extends EventEmitter {
   }
 
   _startMicrophoneCapture() {
-    if (!recorder || typeof recorder.record !== 'function') {
-      this.emit('error', 'Local microphone capture dependency is missing. Run npm install to restore speech recording support.');
-      return;
+    if (recorder && typeof recorder.record === 'function') {
+      const available = ['sox', 'rec', 'arecord'].filter(p => {
+        const probe = spawnSync(p, ['--help'], { encoding: 'utf8', timeout: 2000 });
+        return !probe.error;
+      });
+
+      if (available.length > 0) {
+        logger.info('Using node-record-lpcm16 for mic capture', { programs: available });
+        this._startMicrophoneCaptureWithFallback(available);
+        return;
+      }
     }
 
-    this._startMicrophoneCaptureWithFallback(['sox', 'rec', 'arecord']);
+    logger.info('sox/rec/arecord not found — using ffmpeg for mic capture');
+    this._startFfmpegCapture();
   }
 
   _startMicrophoneCaptureWithFallback(programs) {
@@ -1061,7 +618,8 @@ class SpeechService extends EventEmitter {
     const tryNextProgram = () => {
       const program = queue.shift();
       if (!program) {
-        this.emit('error', 'Could not start microphone capture with any audio program');
+        logger.info('sox/rec/arecord not found — trying ffmpeg capture');
+        this._startFfmpegCapture();
         return;
       }
 
@@ -1106,16 +664,101 @@ class SpeechService extends EventEmitter {
     tryNextProgram();
   }
 
+  _findFfmpegPath() {
+    const candidates = [
+      process.env.FFMPEG_PATH,
+      process.env.FFMPEG_COMMAND,
+      'ffmpeg',
+      'ffmpeg.exe'
+    ].filter(Boolean);
+
+    for (const candidate of candidates) {
+      const probe = spawnSync(candidate, ['-version'], { encoding: 'utf8', timeout: 3000 });
+      if (!probe.error && probe.status === 0) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  _getFfmpegAudioArgs(ffmpegPath) {
+    if (process.platform === 'win32') {
+      const listResult = spawnSync(ffmpegPath, ['-list_devices', 'true', '-f', 'dshow', '-i', 'dummy'], {
+        encoding: 'utf8', timeout: 5000
+      });
+      const output = `${listResult.stdout || ''}\n${listResult.stderr || ''}`;
+      const match = output.match(/"([^"]+)"\s+\(audio\)/);
+      const deviceName = match ? match[1] : 'Microphone';
+      logger.info('FFmpeg dshow audio device selected', { deviceName });
+      return ['-f', 'dshow', '-i', `audio=${deviceName}`];
+    }
+    if (process.platform === 'darwin') {
+      return ['-f', 'avfoundation', '-i', ':0'];
+    }
+    return ['-f', 'alsa', '-i', 'default'];
+  }
+
+  _startFfmpegCapture() {
+    const ffmpegPath = this._findFfmpegPath();
+    if (!ffmpegPath) {
+      this.emit('error', 'No audio capture program found. Install sox (choco install sox) or add FFMPEG_PATH to .env.');
+      return;
+    }
+
+    try {
+      const inputArgs = this._getFfmpegAudioArgs(ffmpegPath);
+      const args = [
+        ...inputArgs,
+        '-acodec', 'pcm_s16le',
+        '-ar', '16000',
+        '-ac', '1',
+        '-f', 's16le',
+        '-'
+      ];
+
+      logger.info('Starting ffmpeg mic capture', { ffmpegPath, args: args.join(' ') });
+      const child = spawn(ffmpegPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+      this.audioProgram = 'ffmpeg';
+
+      this.recording = {
+        stop: () => {
+          try { child.kill(); } catch (e) {}
+        }
+      };
+
+      child.stdout.on('data', (chunk) => {
+        this._handleAudioChunk(chunk);
+      });
+
+      child.stderr.on('data', () => {});
+
+      child.on('error', (error) => {
+        logger.error('FFmpeg capture process error', { error: error.message });
+        this.emit('error', `FFmpeg mic capture failed: ${error.message}`);
+      });
+
+      child.on('close', (code) => {
+        if (this.isRecording) {
+          logger.warn('FFmpeg capture stopped unexpectedly', { code });
+          this.emit('error', `FFmpeg capture stopped (code ${code})`);
+        }
+      });
+    } catch (error) {
+      logger.error('Failed to start ffmpeg capture', { error: error.message });
+      this.emit('error', `Failed to start mic capture: ${error.message}`);
+    }
+  }
+
   _handleAudioChunk(chunk) {
     if (!chunk || !chunk.length || !this.isRecording) {
       return;
     }
 
-    if (this.provider === 'azure' && this.pushStream) {
+    if (this.provider === 'deepgram' && this.deepgramLive) {
       try {
-        this.pushStream.write(chunk);
+        this.deepgramLive.send(chunk);
       } catch (error) {
-        logger.error('Error writing audio data to Azure push stream', { error: error.message });
+        logger.error('Error sending audio data to Deepgram', { error: error.message });
       }
       return;
     }

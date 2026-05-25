@@ -214,6 +214,20 @@ setup_whisper_env() {
     return
   fi
 
+  # Skip Whisper setup if Deepgram is already configured
+  local current_provider
+  current_provider=$(grep '^SPEECH_PROVIDER=' .env 2>/dev/null | cut -d= -f2 | tr -d '[:space:]')
+  if [[ "$current_provider" == "deepgram" ]]; then
+    echo "Deepgram provider detected — skipping local Whisper setup"
+    return
+  fi
+
+  # Skip if Deepgram API key is present but no explicit provider set
+  if grep -q '^DEEPGRAM_API_KEY=' .env 2>/dev/null && ! grep -qE '^SPEECH_PROVIDER=(whisper)' .env 2>/dev/null; then
+    echo "Deepgram API key found — skipping local Whisper setup"
+    return
+  fi
+
   require_command "$PYTHON_BIN" "Python 3 is required for local Whisper setup."
 
   if [[ ! -d "$WHISPER_VENV_DIR" ]]; then
@@ -228,8 +242,6 @@ setup_whisper_env() {
   mkdir -p "$WHISPER_MODEL_DIR"
 
   upsert_env "SPEECH_PROVIDER" "whisper"
-  upsert_env "AZURE_SPEECH_KEY" ""
-  upsert_env "AZURE_SPEECH_REGION" ""
   upsert_env "WHISPER_COMMAND" "${WHISPER_COMMAND_PATH}"
   upsert_env "WHISPER_MODEL_DIR" "${WHISPER_MODEL_DIR}"
   upsert_env "WHISPER_MODEL" "${WHISPER_MODEL}"
